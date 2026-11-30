@@ -7,7 +7,7 @@
     "start": "node server.js --mongo",
     "dev": "nodemon --config nodemon.json server.js --mongo",
     "dev:local": "nodemon --config nodemon.json server.js --local-preview",
-    "test": "node --test tests/api.test.js tests/admin.test.js tests/mongoStore.test.js tests/marketplace.test.js tests/propertyTools.test.js tests/searchAssistant.test.js tests/propertyMarket.test.js tests/priceTrends.test.js tests/propertyContent.test.js",
+    "test": "node --test tests/api.test.js tests/admin.test.js tests/mongoStore.test.js tests/marketplace.test.js tests/propertyTools.test.js tests/searchAssistant.test.js tests/propertyMarket.test.js tests/priceTrends.test.js tests/propertyContent.test.js tests/cors.test.js",
     "make-admin": "node scripts/make-admin.js",
     "db:check": "node scripts/check-mongo.js"
   },
