@@ -57,6 +57,16 @@ test("public search filters and sample disclosure", async () => {
   assert.equal((await request("/api/properties/missing")).res.status, 404);
 });
 test("registration, cookie sessions, duplicate account and password verification", async () => {
+  const unknown = await request("/api/auth/login", {
+    method: "POST",
+    body: {
+      email: "not-registered@example.test",
+      accountType: "owner",
+      password: "TestPassword123!",
+    },
+  });
+  assert.equal(unknown.res.status, 401);
+  assert.equal(unknown.cookie, undefined);
   const owner = await request("/api/auth/register", {
     method: "POST",
     body: {
@@ -67,10 +77,25 @@ test("registration, cookie sessions, duplicate account and password verification
     },
   });
   assert.equal(owner.res.status, 200);
-  assert.ok(owner.cookie);
-  assert.ok(owner.res.headers.get("set-cookie").includes("HttpOnly"));
+  assert.equal(owner.cookie, undefined);
+  assert.equal((await request("/api/auth/me")).data.user, null);
+  assert.equal(
+    (await request("/api/properties", { method: "POST", body: listing })).res
+      .status,
+    401,
+  );
+  const ownerLogin = await request("/api/auth/login", {
+    method: "POST",
+    body: {
+      email: "owner@example.test",
+      accountType: "owner",
+      password: "TestPassword123!",
+    },
+  });
+  assert.equal(ownerLogin.res.status, 200);
+  assert.ok(ownerLogin.res.headers.get("set-cookie").includes("HttpOnly"));
   assert.equal(owner.data.user.passwordHash, undefined);
-  ownerCookie = owner.cookie;
+  ownerCookie = ownerLogin.cookie;
   assert.equal(
     (await request("/api/auth/me", { cookie: ownerCookie })).data.user.name,
     "Test Owner",
@@ -124,7 +149,17 @@ test("registration, cookie sessions, duplicate account and password verification
       password: "TestPassword123!",
     },
   });
-  buyerCookie = buyer.cookie;
+  assert.equal(buyer.cookie, undefined);
+  buyerCookie = (
+    await request("/api/auth/login", {
+      method: "POST",
+      body: {
+        email: "buyer@example.test",
+        accountType: "buyer",
+        password: "TestPassword123!",
+      },
+    })
+  ).cookie;
 });
 
 test("website sign-in validates and persists the selected account type", async () => {
@@ -497,6 +532,8 @@ test("listing contacts are explicit, validated, and separate from the account em
       body: { ...body, listingContact },
     });
   assert.equal((await edit({ phone: "123" })).res.status, 400);
+  assert.equal((await edit({ whatsapp: "not-a-number" })).res.status, 400);
+  assert.equal((await edit({ whatsapp: 919000000001 })).res.status, 400);
   assert.equal((await edit({ email: "not-an-email" })).res.status, 400);
   assert.equal(
     (

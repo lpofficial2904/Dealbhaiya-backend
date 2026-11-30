@@ -12,7 +12,11 @@ module.exports = function registerPropertyRoutes(
 ) {
   function publicListing(property) {
     const summary = listingSummary(property);
-    if (property.sample) return summary;
+    if (
+      property.sample &&
+      !Object.values(property.listingContact || {}).some(Boolean)
+    )
+      return summary;
     const owner = db.users.find((user) => user.id === property.ownerId);
     const { name = "", phone = "", email = "" } = property.listingContact || {};
     return {
@@ -23,6 +27,9 @@ module.exports = function registerPropertyRoutes(
           accountTypes.get(owner?.accountType) || property.postedBy || "Owner",
         phone,
         email,
+        ...(property.listingContact?.whatsapp
+          ? { whatsapp: property.listingContact.whatsapp }
+          : {}),
       },
     };
   }

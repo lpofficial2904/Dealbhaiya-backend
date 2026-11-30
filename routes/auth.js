@@ -52,11 +52,13 @@ module.exports = function registerAuthRoutes(
           role: "user",
           status: "active",
           createdAt: new Date().toISOString(),
-          lastLoginAt: new Date().toISOString(),
         };
         db.users.push(user);
         await persist();
-        signIn(res, user);
+        res.json({
+          user: publicUser(user),
+          message: "Account created successfully. Please log in to continue.",
+        });
       } catch (err) {
         next(err);
       }
@@ -87,7 +89,9 @@ module.exports = function registerAuthRoutes(
         )
           return res
             .status(401)
-            .json({ error: "Email or password is incorrect." });
+            .json({
+              error: "Email or password is incorrect. New user? Sign up first.",
+            });
         if (user.status === "blocked")
           return res.status(403).json({
             error: "This account is disabled. Contact the site administrator.",

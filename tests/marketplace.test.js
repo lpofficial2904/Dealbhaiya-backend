@@ -62,10 +62,20 @@ before(async () => {
     ["Buyer", "buyer"],
     ["Stranger", "buyer"],
   ]) {
-    const result = await request("/api/auth/register", {
+    const registered = await request("/api/auth/register", {
       method: "POST",
       body: {
         name: `Test ${name}`,
+        email: `${name.toLowerCase()}@market.test`,
+        password: "MarketplaceTest123!",
+        accountType,
+      },
+    });
+    assert.equal(registered.status, 200);
+    assert.equal(registered.cookie, undefined);
+    const result = await request("/api/auth/login", {
+      method: "POST",
+      body: {
         email: `${name.toLowerCase()}@market.test`,
         password: "MarketplaceTest123!",
         accountType,
@@ -83,10 +93,19 @@ after(async () => {
 });
 
 test("buyer and dealer listings publish their account profile and explicit contact only", async () => {
-  const dealer = await request("/api/auth/register", {
+  const registeredDealer = await request("/api/auth/register", {
     method: "POST",
     body: {
       name: "Test Dealer",
+      email: "dealer@market.test",
+      password: "MarketplaceTest123!",
+      accountType: "dealer-builder",
+    },
+  });
+  assert.equal(registeredDealer.status, 200);
+  const dealer = await request("/api/auth/login", {
+    method: "POST",
+    body: {
       email: "dealer@market.test",
       password: "MarketplaceTest123!",
       accountType: "dealer-builder",

@@ -114,10 +114,19 @@ before(async () => {
     ["owner", "owner"],
     ["buyer", "buyer"],
   ]) {
-    const result = await request("/api/auth/register", {
+    const registered = await request("/api/auth/register", {
       method: "POST",
       body: {
         name: `Market ${name}`,
+        email: `${name}@market-research.test`,
+        password: "MarketResearch123!",
+        accountType: type,
+      },
+    });
+    assert.equal(registered.res.status, 200);
+    const result = await request("/api/auth/login", {
+      method: "POST",
+      body: {
         email: `${name}@market-research.test`,
         password: "MarketResearch123!",
         accountType: type,

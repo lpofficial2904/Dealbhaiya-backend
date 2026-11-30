@@ -150,7 +150,7 @@ test("buyer, owner and dealer accounts survive MongoDB reload and persist succes
     assert.match(saved.passwordHash, /^\$2/);
     assert.equal(saved.password, undefined);
     assert.ok(saved.createdAt);
-    assert.ok(saved.lastLoginAt);
+    assert.equal(saved.lastLoginAt, undefined);
     const reloaded = await loadMongoStore(collection, () =>
       assert.fail("Must load accounts from MongoDB"),
     );
@@ -162,9 +162,7 @@ test("buyer, owner and dealer accounts survive MongoDB reload and persist succes
     const loggedIn = (await collection.findOne()).data.users.find(
       (user) => user.id === registeredId,
     );
-    assert.ok(
-      Date.parse(loggedIn.lastLoginAt) >= Date.parse(saved.lastLoginAt),
-    );
+    assert.ok(Date.parse(loggedIn.lastLoginAt) >= Date.parse(saved.createdAt));
     const previousLogin = loggedIn.lastLoginAt;
     assert.equal(
       (await request("login", { ...account, password: "wrong-password" }))

@@ -265,24 +265,35 @@ module.exports = function validateListing(body, { db, uploadsDir }) {
       throw new Error("Enter valid public contact details.");
     const name = typeof contact.name === "string" ? contact.name.trim() : "";
     const phone = typeof contact.phone === "string" ? contact.phone.trim() : "";
+    const whatsapp =
+      typeof contact.whatsapp === "string" ? contact.whatsapp.trim() : "";
     const email = typeof contact.email === "string" ? contact.email.trim() : "";
     if (
-      [contact.name, contact.phone, contact.email].some(
+      [contact.name, contact.phone, contact.whatsapp, contact.email].some(
         (value) => value !== undefined && typeof value !== "string",
       ) ||
       name.length > 80
     )
       throw new Error("Enter valid public contact details.");
-    if (
-      phone &&
-      (phone.length > 30 ||
-        !/^\+?[\d(). -]+$/.test(phone) ||
-        !/^\d{7,15}$/.test(phone.replace(/\D/g, "")))
-    )
-      throw new Error("Enter a valid public phone number or leave it blank.");
+    for (const [label, number] of [
+      ["phone", phone],
+      ["WhatsApp", whatsapp],
+    ]) {
+      if (
+        number &&
+        (number.length > 30 ||
+          !/^\+?[\d(). -]+$/.test(number) ||
+          !/^\d{7,15}$/.test(number.replace(/\D/g, "")))
+      )
+        throw new Error(
+          `Enter a valid public ${label} number or leave it blank.`,
+        );
+    }
     if (email && (email.length > 254 || !emailValid(email)))
       throw new Error("Enter a valid public email address or leave it blank.");
     values.listingContact = { name, phone, email };
+    if (contact.whatsapp !== undefined)
+      values.listingContact.whatsapp = whatsapp;
   }
   const lat = body.latitude ?? body.coordinates?.latitude,
     lon = body.longitude ?? body.coordinates?.longitude;

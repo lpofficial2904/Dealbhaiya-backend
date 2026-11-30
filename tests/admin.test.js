@@ -220,7 +220,13 @@ test("admin APIs require authentication and public registration cannot grant adm
   });
   assert.equal(registered.status, 200);
   assert.equal(registered.data.user.role, "user");
-  userCookie = registered.cookie;
+  assert.equal(registered.cookie, undefined);
+  userCookie = (
+    await request("/api/auth/login", {
+      method: "POST",
+      body: { email: "user@example.test", accountType: "owner", password },
+    })
+  ).cookie;
   userId = registered.data.user.id;
   for (const route of [
     "/overview",
@@ -375,7 +381,12 @@ test("admin can create, edit, feature, hide and publish properties", async () =>
     cookie: adminCookie,
     body: {
       ...listing,
-      listingContact: { name: "Listing Office", email: "office@example.test" },
+      listingContact: {
+        name: "Listing Office",
+        phone: "+91 90000 00001",
+        whatsapp: "+91 90000 00002",
+        email: "office@example.test",
+      },
     },
   });
   assert.equal(created.status, 201);
@@ -428,7 +439,8 @@ test("admin can create, edit, feature, hide and publish properties", async () =>
   assert.deepEqual(published.data.property.listedBy, {
     name: "Listing Office",
     role: "Owner",
-    phone: "",
+    phone: "+91 90000 00001",
+    whatsapp: "+91 90000 00002",
     email: "office@example.test",
   });
 });
@@ -508,7 +520,13 @@ test("internal enquiry notes are admin-only and enquiry status can be managed", 
       password,
     },
   });
-  buyerCookie = buyer.cookie;
+  assert.equal(buyer.cookie, undefined);
+  buyerCookie = (
+    await request("/api/auth/login", {
+      method: "POST",
+      body: { email: "buyer@example.test", accountType: "buyer", password },
+    })
+  ).cookie;
   const sent = await request("/api/enquiries", {
     method: "POST",
     cookie: buyerCookie,
@@ -803,6 +821,28 @@ test("deleted sample properties are not reintroduced by source data and linked b
   const sample = (
     await request("/api/admin/properties", { cookie: adminCookie })
   ).data.properties.find((p) => p.sample);
+  assert.equal(
+    (
+      await request(`/api/admin/properties/${sample.id}`, {
+        method: "PUT",
+        cookie: adminCookie,
+        body: {
+          ...sample,
+          listingContact: {
+            name: "Public Sales Office",
+            phone: "+91 90000 00001",
+            whatsapp: "+91 90000 00002",
+          },
+        },
+      })
+    ).status,
+    200,
+  );
+  const contact = (await request(`/api/properties/${sample.id}`)).data.property
+    .listedBy;
+  assert.equal(contact.name, "Public Sales Office");
+  assert.equal(contact.phone, "+91 90000 00001");
+  assert.equal(contact.whatsapp, "+91 90000 00002");
   assert.equal(
     (
       await request("/api/admin/properties/" + sample.id, {
