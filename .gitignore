@@ -1,0 +1,15 @@
+node_modules/
+.env
+data/*
+config/data/
+!data/.gitkeep
+
+# Private settings, local runtime files and editor artifacts
+.env*
+!.env.example
+**/.session-secret
+**/.server.lock
+*.log
+*.tmp
+.vscode/
+.npm-cache/

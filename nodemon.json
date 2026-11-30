@@ -1,0 +1,27 @@
+{
+  "watch": [
+    "server.js",
+    "app.js",
+    "routes",
+    "middleware",
+    "services",
+    "utils",
+    "config",
+    "seed",
+    ".env"
+  ],
+  "ext": "js,cjs,mjs,json,env",
+  "ignore": [
+    "data/**",
+    "**/data/**",
+    "**/.next/**",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/tests/**",
+    "**/*.log",
+    "**/*.tmp",
+    "**/.server.lock",
+    "**/.session-secret"
+  ],
+  "delay": "500ms"
+}

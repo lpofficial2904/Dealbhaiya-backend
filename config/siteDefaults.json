@@ -1,0 +1,566 @@
+{
+  "brand": {
+    "name": "DealBhaiya",
+    "tagline": "Har deal ka sathi",
+    "logoUrl": "",
+    "city": "Jaipur",
+    "region": "Rajasthan",
+    "email": "",
+    "phone": "",
+    "address": "",
+    "serviceArea": "India"
+  },
+  "navigation": [
+    {
+      "id": "buyers",
+      "label": "For Buyers",
+      "action": "link",
+      "href": "/properties?purpose=buy"
+    },
+    {
+      "id": "owners",
+      "label": "For Owners",
+      "action": "post",
+      "href": ""
+    },
+    {
+      "id": "dealers",
+      "label": "For Dealers / Builders",
+      "action": "post",
+      "href": ""
+    },
+    {
+      "id": "insights",
+      "label": "Insights",
+      "action": "link",
+      "href": "/guides"
+    }
+  ],
+  "home": {
+    "autoplayMs": 3000,
+    "bannerHeightDesktop": 440,
+    "bannerHeightMobile": 248,
+    "visibility": {
+      "hero": true,
+      "featured": true,
+      "localities": true,
+      "services": true,
+      "owner": true,
+      "faq": true
+    },
+    "text": {
+      "heroEyebrow": "DEALBHAIYA PROPERTY SPOTLIGHT",
+      "heroHeadline": "Find your next address across India.",
+      "featuredTitle": "Recommended Properties",
+      "featuredSubtitle": "Discover properties across India, with a special focus on Jaipur.",
+      "localitiesEyebrow": "OUR PRIMARY MARKET",
+      "localitiesTitle": "Explore popular neighbourhoods in Jaipur.",
+      "localitiesSubtitle": "Start in Jaipur, or search for properties in any Indian city.",
+      "servicesEyebrow": "MORE THAN A PROPERTY SEARCH",
+      "servicesTitle": "A little help. At every step.",
+      "servicesSubtitle": "Useful tools for your next big decision.",
+      "ownerEyebrow": "YOUR PROPERTY. ITS NEXT CHAPTER.",
+      "ownerTitle": "Someone is looking for a place like yours.",
+      "ownerSubtitle": "Connect with buyers and tenants. Post your property for free.",
+      "ownerButton": "List your property",
+      "faqEyebrow": "LET US MAKE IT SIMPLE",
+      "faqTitle": "A few things you might be wondering.",
+      "faqSubtitle": "Starting a property journey? We are here to help.",
+      "sampleNote": "Sample listings use illustrative photos and prices.",
+      "continueTitle": "Continue browsing...",
+      "exploreLocalities": "Explore localities",
+      "viewAllProperties": "View all properties",
+      "emptyTitle": "More possibilities are on their way",
+      "emptyDescription": "Try another property category.",
+      "welcomeTitle": "Welcome to {brand}",
+      "welcomeSubtitle": "Find a home that feels like you",
+      "memberSubtitle": "Your property journey",
+      "activityTitle": "Your Recent Activity",
+      "savedLabel": "Saved properties",
+      "activityHeading": "Your next chapter starts here.",
+      "activityDescription": "Save your favourites and connect directly with property owners.",
+      "dashboardButton": "View my dashboard",
+      "loginButton": "Login / Register",
+      "sidebarPostTitle": "Have a property to sell or rent?",
+      "sidebarPostButton": "Post your property for free",
+      "nationwideButton": "Explore all India"
+    },
+    "banners": [
+      {
+        "id": "banner-0",
+        "propertyId": "royal-greens-mansarovar",
+        "title": "",
+        "subtitle": "",
+        "image": "",
+        "priceText": "",
+        "ctaLabel": "Explore property",
+        "href": "",
+        "active": true
+      },
+      {
+        "id": "banner-1",
+        "propertyId": "vaishali-luxury-villa",
+        "title": "",
+        "subtitle": "",
+        "image": "",
+        "priceText": "",
+        "ctaLabel": "Explore property",
+        "href": "",
+        "active": true
+      },
+      {
+        "id": "banner-2",
+        "propertyId": "jagatpura-skyline",
+        "title": "",
+        "subtitle": "",
+        "image": "",
+        "priceText": "",
+        "ctaLabel": "Explore property",
+        "href": "",
+        "active": true
+      }
+    ],
+    "localities": [
+      {
+        "id": "locality-0",
+        "name": "Vaishali Nagar",
+        "description": "Contemporary living, connected life",
+        "image": "https://images.unsplash.com/photo-1613977257363-707ba9348227?auto=format&fit=crop&w=700&q=80",
+        "active": true
+      },
+      {
+        "id": "locality-1",
+        "name": "Mansarovar",
+        "description": "Room for your next chapter",
+        "image": "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=700&q=80",
+        "active": true
+      },
+      {
+        "id": "locality-2",
+        "name": "Jagatpura",
+        "description": "A new side of the Pink City",
+        "image": "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=700&q=80",
+        "active": true
+      },
+      {
+        "id": "locality-3",
+        "name": "Ajmer Road",
+        "description": "More space. More possibilities.",
+        "image": "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=700&q=80",
+        "active": true
+      }
+    ],
+    "services": [
+      {
+        "id": "emi",
+        "icon": "loan",
+        "title": "Home loan calculator",
+        "description": "Know your monthly EMI before you make your move.",
+        "label": "Calculate EMI",
+        "action": "emi",
+        "href": ""
+      },
+      {
+        "id": "post",
+        "icon": "tag",
+        "title": "Sell or rent your property",
+        "description": "Find the right people for your space. Start with a free listing.",
+        "label": "Post a property",
+        "action": "post",
+        "href": ""
+      },
+      {
+        "id": "guide",
+        "icon": "shield",
+        "title": "Your property checklist",
+        "description": "Understand the documents and checks to make before buying.",
+        "label": "Read the guide",
+        "action": "link",
+        "href": "/guides"
+      }
+    ],
+    "faqs": [
+      {
+        "id": "find",
+        "question": "How do I find a property?",
+        "answer": "Choose Buy or Rent, enter a locality or property name, and narrow your search by property type, budget and bedrooms. Open a listing to see details and send an enquiry."
+      },
+      {
+        "id": "post",
+        "question": "Can I post my property for free?",
+        "answer": "Yes. Create an account, select Post property, add your property details and upload a photo. Manage your listings and enquiries from your account."
+      },
+      {
+        "id": "verify",
+        "question": "Are all properties verified?",
+        "answer": "No. Sample properties are labelled and owner listings are submitted by users. Independently verify ownership, registration, approvals and physical condition before any transaction."
+      },
+      {
+        "id": "contact",
+        "question": "How do I contact a listing owner?",
+        "answer": "Open an owner listing and submit an enquiry. It appears in the listing contact dashboard. Sample listings do not accept enquiries."
+      }
+    ],
+    "featuredCategories": [
+      "Apartment",
+      "Builder Floor",
+      "Villa",
+      "Plot",
+      "Studio Apartment",
+      "Farm House",
+      "Serviced Apartment",
+      "Other"
+    ],
+    "featuredLimit": 6
+  },
+  "footer": {
+    "description": "A better way to find your next home. Your property journey, with a trusted saathi.",
+    "locationLabel": "Based in Jaipur. Connecting properties across India.",
+    "safetyText": "Always verify ownership, documents and project registrations before making a payment.",
+    "bottomTagline": "Har deal ka sathi",
+    "copyrightOwner": "DealBhaiya",
+    "socialLinks": {
+      "facebook": "",
+      "whatsapp": "",
+      "instagram": "",
+      "youtube": ""
+    },
+    "groups": [
+      {
+        "id": "explore",
+        "title": "Explore properties",
+        "links": [
+          {
+            "id": "buy",
+            "label": "Buy across India",
+            "action": "link",
+            "href": "/properties?purpose=buy"
+          },
+          {
+            "id": "rent",
+            "label": "Rent across India",
+            "action": "link",
+            "href": "/properties?purpose=rent"
+          },
+          {
+            "id": "projects",
+            "label": "New projects",
+            "action": "link",
+            "href": "/properties?project=true"
+          },
+          {
+            "id": "saved",
+            "label": "Saved properties",
+            "action": "link",
+            "href": "/saved"
+          }
+        ]
+      },
+      {
+        "id": "owners",
+        "title": "For property owners",
+        "links": [
+          {
+            "id": "post",
+            "label": "Post your property",
+            "action": "post",
+            "href": ""
+          },
+          {
+            "id": "account",
+            "label": "My listings & enquiries",
+            "action": "link",
+            "href": "/account"
+          },
+          {
+            "id": "about",
+            "label": "About DealBhaiya",
+            "action": "link",
+            "href": "/about"
+          },
+          {
+            "id": "guides",
+            "label": "Buying guides",
+            "action": "link",
+            "href": "/guides"
+          }
+        ]
+      },
+      {
+        "id": "legal",
+        "title": "Good to know",
+        "links": [
+          {
+            "id": "privacy",
+            "label": "Privacy policy",
+            "action": "link",
+            "href": "/privacy"
+          },
+          {
+            "id": "terms",
+            "label": "Terms of use",
+            "action": "link",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "pages": {
+    "about": {
+      "title": "Your property journey deserves a saathi.",
+      "intro": "DealBhaiya connects property seekers and owners across India, with Jaipur as our primary market. Discover homes, rental spaces, residential plots and commercial properties in one place.",
+      "sections": [
+        {
+          "id": "section-0",
+          "title": "A simpler search",
+          "body": "Search by locality, property type, budget and bedrooms. Save your favourites and explore the details at your own pace."
+        },
+        {
+          "id": "section-1",
+          "title": "A direct connection",
+          "body": "Owners can create a free account, post a property and receive enquiries in their dashboard. Buyers and tenants can contact owners through a listing."
+        },
+        {
+          "id": "section-2",
+          "title": "Clarity at every step",
+          "body": "Sample properties are labelled. Owner-submitted listings are not independently verified. Always check ownership, documents, local approvals and the property in person."
+        }
+      ],
+      "slug": "about",
+      "published": true
+    },
+    "guides": {
+      "title": "A little preparation. A more confident move.",
+      "intro": "A practical starting checklist for your property journey across India.",
+      "sections": [
+        {
+          "id": "section-0",
+          "title": "Start with your needs",
+          "body": "Set a total budget including registration, maintenance, moving and any renovation costs. Decide on the location, commute, size and features that matter to you."
+        },
+        {
+          "id": "section-1",
+          "title": "Visit and compare",
+          "body": "Visit shortlisted properties, inspect the condition and neighbourhood, ask about utilities and maintenance, and compare several options. Photos are a starting point, not a substitute for a visit."
+        },
+        {
+          "id": "section-2",
+          "title": "Get documents reviewed",
+          "body": "Ask an independent qualified property professional to review the title, seller’s authority, approvals, encumbrances and any relevant project registration before committing."
+        },
+        {
+          "id": "section-3",
+          "title": "For a rental home",
+          "body": "Clarify rent, deposit, maintenance, notice period, inventory and responsibility for repairs. Review the rental agreement and obtain receipts for payments."
+        },
+        {
+          "id": "section-4",
+          "title": "Keep your payments safe",
+          "body": "Verify the person and property before paying. Keep written records and receipts. Avoid paying a deposit simply to view a property."
+        }
+      ],
+      "slug": "guides",
+      "published": true
+    },
+    "privacy": {
+      "title": "Privacy policy",
+      "intro": "This application stores the information needed to operate your account, listings and enquiries.",
+      "sections": [
+        {
+          "id": "section-0",
+          "title": "Account and listing information",
+          "body": "We store your name, email address, password hash, property information, saved properties and enquiries on the application server. Login uses an HTTP-only session cookie. Guest saved properties are stored in your browser."
+        },
+        {
+          "id": "section-1",
+          "title": "Enquiry information",
+          "body": "When you submit an enquiry, your name, email, phone number and message are shared with the listing owner and are visible in their dashboard. Only share information you are comfortable providing."
+        },
+        {
+          "id": "section-2",
+          "title": "External services",
+          "body": "Property photos may load from third-party image hosts. Google Maps links open a separate service. Those services have their own privacy policies. When you allow current-location access, the app uses your position in memory to calculate nearby property distances. Device coordinates are not sent to an address provider or saved in recent search history. Owners can choose to publish a property map location as part of their listing."
+        },
+        {
+          "id": "section-3",
+          "title": "Data management",
+          "body": "You can edit or delete your property listings in your dashboard. For account or enquiry data deletion, contact the site operator. The operator must provide a working privacy contact before public launch."
+        }
+      ],
+      "slug": "privacy",
+      "published": true
+    },
+    "terms": {
+      "title": "Terms of use",
+      "intro": "DealBhaiya provides property discovery and enquiry tools. Please use the platform responsibly.",
+      "sections": [
+        {
+          "id": "section-0",
+          "title": "Listings and accuracy",
+          "body": "Owners must have the authority to list a property and provide accurate descriptions, pricing and images they are permitted to use. Sample listings are illustrative and are not available for transactions."
+        },
+        {
+          "id": "section-1",
+          "title": "Independent checks",
+          "body": "Listings are not a guarantee of title, approval, availability or condition. Users are responsible for independent verification and professional advice before entering into an agreement."
+        },
+        {
+          "id": "section-2",
+          "title": "Platform scope",
+          "body": "This version does not process property payments, register transactions, verify identity, offer brokerage guarantees or issue loan approvals. Enquiries are stored in the owner’s dashboard."
+        },
+        {
+          "id": "section-3",
+          "title": "Responsible use",
+          "body": "Do not submit misleading listings, unlawful content, unsolicited messages or information you do not have permission to share. The site operator must add business identity, support contact and final legal terms before public launch."
+        }
+      ],
+      "slug": "terms",
+      "published": true
+    }
+  },
+  "seo": {
+    "defaultTitle": "Buy, Sell & Rent Property across India | DealBhaiya",
+    "description": "Buy, sell and rent apartments, villas, plots and commercial properties across India. Jaipur is our primary market. List your property with DealBhaiya.",
+    "socialImage": "",
+    "indexable": true,
+    "pages": {}
+  },
+  "moderation": {
+    "requireApproval": false
+  },
+  "catalogs": {
+    "facilities": [
+      {
+        "name": "Swimming Pool",
+        "icon": "pool"
+      },
+      {
+        "name": "Gymnasium",
+        "icon": "gym"
+      },
+      {
+        "name": "Club House",
+        "icon": "home"
+      },
+      {
+        "name": "Creche / Day Care",
+        "icon": "people"
+      },
+      {
+        "name": "Children's Play Area",
+        "icon": "play"
+      },
+      {
+        "name": "Terrace Garden",
+        "icon": "tree"
+      },
+      {
+        "name": "Landscape Garden",
+        "icon": "tree"
+      },
+      {
+        "name": "Park",
+        "icon": "tree"
+      },
+      {
+        "name": "Amphitheatre",
+        "icon": "people"
+      },
+      {
+        "name": "Covered Parking",
+        "icon": "building"
+      },
+      {
+        "name": "Lift",
+        "icon": "building"
+      },
+      {
+        "name": "24x7 Security",
+        "icon": "shield"
+      },
+      {
+        "name": "CCTV Surveillance",
+        "icon": "shield"
+      },
+      {
+        "name": "Power Backup",
+        "icon": "home"
+      },
+      {
+        "name": "Water Supply",
+        "icon": "pool"
+      },
+      {
+        "name": "Jogging Track",
+        "icon": "road"
+      },
+      {
+        "name": "Sports Court",
+        "icon": "play"
+      },
+      {
+        "name": "Rainwater Harvesting",
+        "icon": "pool"
+      }
+    ],
+    "locationCategories": [
+      {
+        "name": "Hospital",
+        "icon": "hospital"
+      },
+      {
+        "name": "School",
+        "icon": "school"
+      },
+      {
+        "name": "College / University",
+        "icon": "school"
+      },
+      {
+        "name": "Shopping Mall",
+        "icon": "shop"
+      },
+      {
+        "name": "Metro Station",
+        "icon": "train"
+      },
+      {
+        "name": "Railway Station",
+        "icon": "train"
+      },
+      {
+        "name": "Airport",
+        "icon": "plane"
+      },
+      {
+        "name": "Road / Highway",
+        "icon": "road"
+      },
+      {
+        "name": "Park",
+        "icon": "tree"
+      },
+      {
+        "name": "Restaurant",
+        "icon": "shop"
+      },
+      {
+        "name": "Other",
+        "icon": "pin"
+      }
+    ],
+    "propertyTypes": [
+      "Apartment",
+      "Builder Floor",
+      "Villa",
+      "Plot",
+      "Studio Apartment",
+      "Farm House",
+      "Serviced Apartment",
+      "Other",
+      "Commercial"
+    ]
+  }
+}
