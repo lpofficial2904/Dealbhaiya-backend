@@ -520,6 +520,15 @@ test("listing contacts are explicit, validated, and separate from the account em
     inventory.find((property) => property.id === propertyId).listingContact,
     undefined,
   );
+  assert.deepEqual(
+    inventory.find((property) => property.id === propertyId).listedBy,
+    {
+      name: "Test Owner",
+      role: "Owner",
+      phone: "+91 90000 00001",
+      email: "property@example.test",
+    },
+  );
   assert.equal((await edit({})).res.status, 200);
   assert.deepEqual(
     (await request(route)).data.property.listedBy,

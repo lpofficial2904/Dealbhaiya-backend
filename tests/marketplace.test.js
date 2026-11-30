@@ -82,6 +82,138 @@ after(async () => {
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
+test("buyer and dealer listings publish their account profile and explicit contact only", async () => {
+  const dealer = await request("/api/auth/register", {
+    method: "POST",
+    body: {
+      name: "Test Dealer",
+      email: "dealer@market.test",
+      password: "MarketplaceTest123!",
+      accountType: "dealer-builder",
+    },
+  });
+  assert.equal(dealer.status, 200);
+  for (const [cookie, name, role] of [
+    [buyer, "Test Buyer", "Buyer"],
+    [dealer.cookie, "Test Dealer", "Dealer / Builder"],
+  ]) {
+    const created = await request("/api/properties", {
+      method: "POST",
+      cookie,
+      body: { ...listing, listingContact: { phone: "+91 90000 00001" } },
+    });
+    assert.equal(created.status, 201);
+    const id = created.data.property.id;
+    const detail = (await request(`/api/properties/${id}`)).data.property;
+    const summary = (await request("/api/properties")).data.properties.find(
+      (property) => property.id === id,
+    );
+    for (const property of [detail, summary]) {
+      assert.deepEqual(property.listedBy, {
+        name,
+        role,
+        phone: "+91 90000 00001",
+        email: "",
+      });
+      assert.equal(property.listingContact, undefined);
+      assert.equal(property.listedBy.passwordHash, undefined);
+    }
+    assert.equal(
+      (await request(`/api/properties/${id}`, { method: "DELETE", cookie }))
+        .status,
+      200,
+    );
+  }
+});
+
+test("account browsing history is private, deduplicated, bounded and restored after restart", async () => {
+  assert.equal(
+    (
+      await request("/api/account/activity", {
+        method: "POST",
+        body: { kind: "search", filters: { location: "Jaipur" } },
+      })
+    ).status,
+    401,
+  );
+  const record = (body) =>
+    request("/api/account/activity", { method: "POST", cookie: buyer, body });
+  assert.equal((await record({ kind: "other" })).status, 400);
+  assert.equal(
+    (await record({ kind: "view", propertyId: "missing" })).status,
+    404,
+  );
+  assert.equal(
+    (
+      await record({
+        kind: "search",
+        filters: { nearby: "true", latitude: "26.9" },
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (await record({ kind: "search", filters: { budget: "invalid" } })).status,
+    400,
+  );
+  const property = (await request("/api/properties")).data.properties[0];
+  for (let index = 0; index < 2; index++) {
+    assert.equal(
+      (await record({ kind: "view", propertyId: property.id })).status,
+      200,
+    );
+    assert.equal(
+      (
+        await record({
+          kind: "search",
+          filters: { location: "Jaipur", purpose: "buy", latitude: "26.9" },
+        })
+      ).status,
+      200,
+    );
+  }
+  let account = (await request("/api/account", { cookie: buyer })).data;
+  assert.equal(account.recentViews.length, 1);
+  assert.equal(account.recentViews[0].property.id, property.id);
+  assert.equal(account.recentSearches.length, 2);
+  assert.equal(account.recentSearches[0].filters.latitude, undefined);
+  assert.equal(account.recentSearches[1].filters.nearby, "true");
+  assert.equal(account.recentSearches[1].filters.latitude, undefined);
+  assert.equal(account.recentSearches[1].url.includes("latitude"), false);
+  assert.match(account.recentSearches[0].url, /^\/properties\?/);
+  assert.deepEqual(
+    (await request("/api/account", { cookie: stranger })).data.recentViews,
+    [],
+  );
+  assert.deepEqual(
+    (await request("/api/account", { cookie: stranger })).data.recentSearches,
+    [],
+  );
+  for (let index = 0; index < 22; index++)
+    assert.equal(
+      (await record({ kind: "search", filters: { query: `Home ${index}` } }))
+        .status,
+      200,
+    );
+  await new Promise((resolve) => server.close(resolve));
+  const restarted = createApp({
+    dataDir,
+    site: "http://localhost:5173",
+    port: 0,
+  });
+  await restarted.ready;
+  server = await new Promise((resolve) => {
+    const listener = restarted.app.listen(0, "127.0.0.1", () =>
+      resolve(listener),
+    );
+  });
+  base = `http://127.0.0.1:${server.address().port}`;
+  account = (await request("/api/account", { cookie: buyer })).data;
+  assert.equal(account.recentSearches.length, 20);
+  assert.equal(account.recentSearches[0].filters.query, "Home 21");
+  assert.equal(account.recentViews[0].property.id, property.id);
+});
+
 test("saved searches are private, reject GPS storage, count new real matches and persist", async () => {
   assert.equal((await request("/api/account/searches")).status, 401);
   assert.equal(

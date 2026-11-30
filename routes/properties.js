@@ -1,5 +1,6 @@
 const { randomUUID } = require("node:crypto");
 const { filterProperties } = require("../utils/search");
+const accountTypes = require("../services/accountTypes");
 
 function listingSummary({ listingContact, ...property }) {
   return property;
@@ -9,6 +10,22 @@ module.exports = function registerPropertyRoutes(
   app,
   { db, persist, allProperties, requireAuth, rateLimit, listingValues },
 ) {
+  function publicListing(property) {
+    const summary = listingSummary(property);
+    if (property.sample) return summary;
+    const owner = db.users.find((user) => user.id === property.ownerId);
+    const { name = "", phone = "", email = "" } = property.listingContact || {};
+    return {
+      ...summary,
+      listedBy: {
+        name: owner?.role === "user" ? owner.name : name,
+        role:
+          accountTypes.get(owner?.accountType) || property.postedBy || "Owner",
+        phone,
+        email,
+      },
+    };
+  }
   app.get("/api/properties", (req, res) => {
     const q = req.query;
     let properties = filterProperties(allProperties(), q);
@@ -17,7 +34,7 @@ module.exports = function registerPropertyRoutes(
         q.sort === "low" ? a.price - b.price : b.price - a.price,
       );
     res.json({
-      properties: properties.map(listingSummary),
+      properties: properties.map(publicListing),
       total: properties.length,
     });
   });
@@ -26,22 +43,7 @@ module.exports = function registerPropertyRoutes(
     if (!property)
       return res.status(404).json({ error: "Property not found." });
 
-    const summary = listingSummary(property);
-    if (property.sample) return res.json({ property: summary });
-
-    const owner = db.users.find((user) => user.id === property.ownerId);
-    const { name = "", phone = "", email = "" } = property.listingContact || {};
-    res.json({
-      property: {
-        ...summary,
-        listedBy: {
-          name: owner?.role === "user" ? owner.name : name,
-          role: property.postedBy || "Owner",
-          phone,
-          email,
-        },
-      },
-    });
+    res.json({ property: publicListing(property) });
   });
   app.post(
     "/api/properties",

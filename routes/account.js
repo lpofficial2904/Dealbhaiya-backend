@@ -1,10 +1,71 @@
 const { randomUUID } = require("node:crypto");
 const { clean, emailValid } = require("../utils/values");
+const searchPreferences = require("../services/searchPreferences");
 
 module.exports = function registerAccountRoutes(
   app,
   { db, persist, allProperties, requireAuth, rateLimit },
 ) {
+  app.post(
+    "/api/account/activity",
+    requireAuth,
+    rateLimit(120, 60 * 1000),
+    async (req, res) => {
+      const createdAt = new Date().toISOString();
+      if (req.body?.kind === "view") {
+        const property = allProperties().find(
+          (item) => item.id === req.body.propertyId,
+        );
+        if (!property)
+          return res.status(404).json({ error: "Property not found." });
+        const previous = req.user.recentViews || [];
+        if (
+          previous[0]?.propertyId === property.id &&
+          Date.now() - Date.parse(previous[0].createdAt) < 60000
+        )
+          return res.json({ success: true });
+        req.user.recentViews = [
+          { propertyId: property.id, createdAt },
+          ...previous.filter((item) => item.propertyId !== property.id),
+        ].slice(0, 12);
+      } else if (req.body?.kind === "search") {
+        let filters;
+        try {
+          const input = req.body.filters;
+          const nearby = input?.nearby === "true";
+          filters = searchPreferences(
+            nearby ? { ...input, nearby: undefined } : input,
+          );
+          if (nearby) {
+            filters.nearby = "true";
+            const radius = Number(input.radius || 10);
+            if (![5, 10, 25, 50, 100].includes(radius))
+              throw new Error("Choose a valid nearby search radius.");
+            filters.radius = String(radius);
+          }
+        } catch (error) {
+          return res.status(400).json({ error: error.message });
+        }
+        if (!Object.keys(filters).length) return res.json({ success: true });
+        const url = `/properties?${new URLSearchParams(Object.entries(filters).sort(([a], [b]) => a.localeCompare(b)))}`;
+        const previous = req.user.recentSearches || [];
+        if (
+          previous[0]?.url === url &&
+          Date.now() - Date.parse(previous[0].createdAt) < 60000
+        )
+          return res.json({ success: true });
+        req.user.recentSearches = [
+          { url, filters, createdAt },
+          ...previous.filter((item) => item.url !== url),
+        ].slice(0, 20);
+      } else
+        return res
+          .status(400)
+          .json({ error: "Choose search or view activity." });
+      await persist();
+      res.json({ success: true });
+    },
+  );
   app.put("/api/saved", requireAuth, async (req, res) => {
     if (!Array.isArray(req.body.saved) || req.body.saved.length > 500)
       return res.status(400).json({ error: "Invalid shortlist." });
@@ -80,12 +141,10 @@ module.exports = function registerAccountRoutes(
             "Evening (4pm–7pm)",
           ].includes(slot)
         )
-          return res
-            .status(400)
-            .json({
-              error:
-                "Choose a visit date in the next 30 days and a valid time slot (India time).",
-            });
+          return res.status(400).json({
+            error:
+              "Choose a visit date in the next 30 days and a valid time slot (India time).",
+          });
         if (
           db.enquiries.some(
             (e) =>
@@ -95,12 +154,10 @@ module.exports = function registerAccountRoutes(
               ["requested", "confirmed"].includes(e.status),
           )
         )
-          return res
-            .status(409)
-            .json({
-              error:
-                "You already have an active visit request for this property. Manage it in your account.",
-            });
+          return res.status(409).json({
+            error:
+              "You already have an active visit request for this property. Manage it in your account.",
+          });
         Object.assign(enquiry, {
           kind: "visit",
           visitDate: date,
@@ -118,6 +175,28 @@ module.exports = function registerAccountRoutes(
   app.get("/api/account", requireAuth, (req, res) =>
     res.json({
       properties: db.properties.filter((p) => p.ownerId === req.user.id),
+      recentSearches: req.user.recentSearches || [],
+      recentViews: (req.user.recentViews || []).flatMap((entry) => {
+        const property = allProperties().find(
+          (item) => item.id === entry.propertyId,
+        );
+        return property
+          ? [
+              {
+                property: {
+                  id: property.id,
+                  title: property.title,
+                  image: property.image,
+                  locality: property.locality,
+                  city: property.city,
+                  price: property.price,
+                  purpose: property.purpose,
+                },
+                createdAt: entry.createdAt,
+              },
+            ]
+          : [];
+      }),
       received: db.enquiries
         .filter((e) => e.ownerId === req.user.id)
         .map(({ adminNote, ...entry }) => entry),
