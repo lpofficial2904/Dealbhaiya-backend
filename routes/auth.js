@@ -52,6 +52,7 @@ module.exports = function registerAuthRoutes(
           role: "user",
           status: "active",
           createdAt: new Date().toISOString(),
+          lastLoginAt: new Date().toISOString(),
         };
         db.users.push(user);
         await persist();
@@ -99,8 +100,9 @@ module.exports = function registerAuthRoutes(
         }
         if (!user.accountType) {
           user.accountType = accountType;
-          await persist();
         }
+        user.lastLoginAt = new Date().toISOString();
+        await persist();
         signIn(res, user);
       } catch (err) {
         next(err);

@@ -20,7 +20,9 @@ async function check() {
       .collection("marketplace_state")
       .findOne(
         { _id: "marketplace" },
-        { projection: { "data.properties.id": 1 } },
+        {
+          projection: { "data.properties.id": 1, "data.users.accountType": 1 },
+        },
       );
     console.log(
       JSON.stringify({
@@ -28,6 +30,14 @@ async function check() {
         database: db.databaseName,
         collection: "marketplace_state",
         properties: state?.data?.properties?.length || 0,
+        accounts: Object.fromEntries(
+          ["buyer", "owner", "dealer-builder"].map((type) => [
+            type,
+            (state?.data?.users || []).filter(
+              (user) => user.accountType === type,
+            ).length,
+          ]),
+        ),
       }),
     );
   } catch (error) {

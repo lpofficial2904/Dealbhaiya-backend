@@ -102,6 +102,88 @@ function testCollection() {
   };
 }
 
+test("buyer, owner and dealer accounts survive MongoDB reload and persist successful logins", async (t) => {
+  const express = require("express");
+  const registerAuthRoutes = require("../routes/auth");
+  const collection = testCollection();
+  let store = await loadMongoStore(collection, () => ({ users: [] }));
+  const routeDb = store.db;
+  let rejectWrites = false;
+  const app = express();
+  app.use(express.json());
+  registerAuthRoutes(app, {
+    db: routeDb,
+    persist: async () => {
+      if (rejectWrites)
+        throw Object.assign(new Error("Storage unavailable"), { status: 503 });
+      await store.persist();
+    },
+    rateLimit: () => (_req, _res, next) => next(),
+    signIn: (res, user) => res.json({ id: user.id }),
+    signOut: (res) => res.sendStatus(204),
+  });
+  app.use((error, _req, res, _next) =>
+    res.status(error.status || 500).json({ error: error.message }),
+  );
+  const server = await new Promise((resolve) => {
+    const listener = app.listen(0, "127.0.0.1", () => resolve(listener));
+  });
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const request = (route, body) =>
+    fetch(`http://127.0.0.1:${server.address().port}/api/auth/${route}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  for (const accountType of ["buyer", "owner", "dealer-builder"]) {
+    const account = {
+      name: "Test Account",
+      email: `${accountType}@example.test`,
+      password: "TestPassword123!",
+      accountType,
+    };
+    assert.equal((await request("register", account)).status, 200);
+    const saved = (await collection.findOne()).data.users.find(
+      (user) => user.email === account.email,
+    );
+    assert.equal(saved.accountType, accountType);
+    assert.match(saved.passwordHash, /^\$2/);
+    assert.equal(saved.password, undefined);
+    assert.ok(saved.createdAt);
+    assert.ok(saved.lastLoginAt);
+    const reloaded = await loadMongoStore(collection, () =>
+      assert.fail("Must load accounts from MongoDB"),
+    );
+    // Replace the existing object's contents so registered routes read the reloaded data.
+    Object.assign(routeDb, reloaded.db);
+    store = reloaded;
+    const registeredId = saved.id;
+    assert.equal((await request("login", account)).status, 200);
+    const loggedIn = (await collection.findOne()).data.users.find(
+      (user) => user.id === registeredId,
+    );
+    assert.ok(
+      Date.parse(loggedIn.lastLoginAt) >= Date.parse(saved.lastLoginAt),
+    );
+    const previousLogin = loggedIn.lastLoginAt;
+    assert.equal(
+      (await request("login", { ...account, password: "wrong-password" }))
+        .status,
+      401,
+    );
+    assert.equal(
+      (await collection.findOne()).data.users.find(
+        (user) => user.id === registeredId,
+      ).lastLoginAt,
+      previousLogin,
+    );
+    rejectWrites = true;
+    assert.equal((await request("login", account)).status, 503);
+    rejectWrites = false;
+  }
+  assert.equal((await collection.findOne()).data.users.length, 3);
+});
+
 test("MongoDB imports the local store once and keeps an empty inventory after restart", async () => {
   const collection = testCollection();
   const first = await loadMongoStore(collection, () => ({
