@@ -6,6 +6,7 @@ const publicUser = (u) => ({
   saved: u.saved || [],
   role: u.role || "user",
   status: u.status || "active",
+  publicProfile: u.publicProfile || {},
 });
 const clean = (value, max = 100) =>
   typeof value === "string" ? value.trim().slice(0, max) : "";

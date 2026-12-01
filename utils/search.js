@@ -53,8 +53,12 @@ function filterProperties(properties, q = {}) {
       (!q.bhk || p.bhk === Number(q.bhk)) &&
       (!q.budget || p.price <= Number(q.budget)) &&
       (!q.minBudget || p.price >= Number(q.minBudget)) &&
-      (!q.minArea || p.area >= Number(q.minArea)) &&
-      (!q.maxArea || p.area <= Number(q.maxArea)) &&
+      (!q.minArea ||
+        ((!p.areaUnit || p.areaUnit === "sqft") &&
+          p.area >= Number(q.minArea))) &&
+      (!q.maxArea ||
+        ((!p.areaUnit || p.areaUnit === "sqft") &&
+          p.area <= Number(q.maxArea))) &&
       (!q.furnishing || p.furnishing === q.furnishing) &&
       (!q.transactionType || p.transactionType === q.transactionType) &&
       (!q.bathrooms || p.bathrooms >= Number(q.bathrooms)) &&

@@ -34,6 +34,7 @@ function priceGroups(inventory) {
   for (const p of inventory) {
     if (
       p.purpose !== "buy" ||
+      (p.areaUnit && p.areaUnit !== "sqft") ||
       !p.city ||
       !p.locality ||
       !p.type ||

@@ -92,6 +92,103 @@ after(async () => {
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
+test("public advertiser profiles persist, validate inputs, protect private fields and count visible listings", async () => {
+  assert.equal((await request("/api/account/profile")).status, 401);
+  assert.equal(
+    (await request("/api/account/profile", { method: "PUT", body: {} })).status,
+    401,
+  );
+  const previous = (await request("/api/account/profile", { cookie: owner }))
+    .data.user;
+  const baseline = (await request("/api/properties")).data.properties.filter(
+    (entry) => entry.ownerId === previous.id && !entry.sample,
+  ).length;
+  const saved = await request("/api/account/profile", {
+    method: "PUT",
+    cookie: owner,
+    body: {
+      name: "Test Owner",
+      role: "admin",
+      publicProfile: {
+        companyName: "Owner Agency",
+        phone: "9876543210",
+        about: "Property assistance across Jaipur.",
+        address: "Jaipur",
+        photoUrl: "https://example.test/avatar.jpg",
+        reraNumber: "TEST-RERA-42",
+        reraVerified: true,
+      },
+    },
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.data.user.role, "user");
+  assert.equal(saved.data.user.publicProfile.companyName, "Owner Agency");
+  assert.equal(saved.data.user.publicProfile.reraVerified, undefined);
+  const invalid = await request("/api/account/profile", {
+    method: "PUT",
+    cookie: owner,
+    body: { publicProfile: { photoUrl: "javascript:alert(1)" } },
+  });
+  assert.equal(invalid.status, 400);
+  assert.equal(
+    (await request("/api/account/profile", { cookie: owner })).data.user
+      .publicProfile.companyName,
+    "Owner Agency",
+  );
+  const one = await request("/api/properties", {
+    method: "POST",
+    cookie: owner,
+    body: listing,
+  });
+  const two = await request("/api/properties", {
+    method: "POST",
+    cookie: owner,
+    body: { ...listing, locality: "Hidden Locality" },
+  });
+  assert.equal(one.status, 201);
+  assert.equal(two.status, 201);
+  assert.equal(
+    (
+      await request(`/api/properties/${two.data.property.id}/availability`, {
+        method: "PATCH",
+        cookie: owner,
+        body: { availability: "sold" },
+      })
+    ).status,
+    200,
+  );
+  const detail = (await request(`/api/properties/${one.data.property.id}`)).data
+    .property;
+  assert.equal(detail.advertiser.name, "Test Owner");
+  assert.equal(detail.advertiser.role, "Owner");
+  assert.equal(detail.advertiser.companyName, "Owner Agency");
+  assert.equal(detail.advertiser.phone, "9876543210");
+  assert.equal(detail.listedBy.phone, "9876543210");
+  assert.equal(detail.advertiser.propertyCount, baseline + 1);
+  assert.ok(
+    !detail.advertiser.localities.some((locality) =>
+      locality.includes("Hidden Locality"),
+    ),
+  );
+  assert.equal(detail.advertiser.email, undefined);
+  assert.equal(detail.advertiser.passwordHash, undefined);
+  assert.equal(detail.advertiser.reraVerified, undefined);
+  const stored = JSON.parse(
+    fs.readFileSync(path.join(dataDir, "store.json")),
+  ).users.find((user) => user.id === previous.id);
+  assert.equal(stored.publicProfile.companyName, "Owner Agency");
+  for (const property of [one, two])
+    await request(`/api/properties/${property.data.property.id}`, {
+      method: "DELETE",
+      cookie: owner,
+    });
+  await request("/api/account/profile", {
+    method: "PUT",
+    cookie: owner,
+    body: { name: previous.name, publicProfile: previous.publicProfile },
+  });
+});
+
 test("buyer and dealer listings publish their account profile and explicit contact only", async () => {
   const registeredDealer = await request("/api/auth/register", {
     method: "POST",

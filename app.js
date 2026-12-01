@@ -40,6 +40,7 @@ module.exports = function createApp(config = createRuntimeConfig(), mongo) {
     rateLimit,
     listingValues,
     publicUser,
+    readDatabaseStatus: mongo?.readStatus,
   };
   app.locals.storageMode = context.storageMode;
 

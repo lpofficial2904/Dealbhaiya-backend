@@ -1,6 +1,7 @@
 const { randomUUID } = require("node:crypto");
 const { filterProperties } = require("../utils/search");
 const accountTypes = require("../services/accountTypes");
+const { publicAdvertiser } = require("../services/advertiserProfile");
 
 function listingSummary({ listingContact, ...property }) {
   return property;
@@ -10,7 +11,7 @@ module.exports = function registerPropertyRoutes(
   app,
   { db, persist, allProperties, requireAuth, rateLimit, listingValues },
 ) {
-  function publicListing(property) {
+  function publicListing(property, visible = allProperties()) {
     const summary = listingSummary(property);
     if (
       property.sample &&
@@ -21,11 +22,14 @@ module.exports = function registerPropertyRoutes(
     const { name = "", phone = "", email = "" } = property.listingContact || {};
     return {
       ...summary,
+      ...(!property.sample && {
+        advertiser: publicAdvertiser(property, owner, visible, accountTypes),
+      }),
       listedBy: {
         name: owner?.role === "user" ? owner.name : name,
         role:
           accountTypes.get(owner?.accountType) || property.postedBy || "Owner",
-        phone,
+        phone: phone || owner?.publicProfile?.phone || "",
         email,
         ...(property.listingContact?.whatsapp
           ? { whatsapp: property.listingContact.whatsapp }
@@ -35,22 +39,26 @@ module.exports = function registerPropertyRoutes(
   }
   app.get("/api/properties", (req, res) => {
     const q = req.query;
-    let properties = filterProperties(allProperties(), q);
+    const visible = allProperties();
+    let properties = filterProperties(visible, q);
     if (q.sort === "low" || q.sort === "high")
       properties.sort((a, b) =>
         q.sort === "low" ? a.price - b.price : b.price - a.price,
       );
     res.json({
-      properties: properties.map(publicListing),
+      properties: properties.map((property) =>
+        publicListing(property, visible),
+      ),
       total: properties.length,
     });
   });
   app.get("/api/properties/:id", (req, res) => {
-    const property = allProperties().find((p) => p.id === req.params.id);
+    const visible = allProperties();
+    const property = visible.find((p) => p.id === req.params.id);
     if (!property)
       return res.status(404).json({ error: "Property not found." });
 
-    res.json({ property: publicListing(property) });
+    res.json({ property: publicListing(property, visible) });
   });
   app.post(
     "/api/properties",

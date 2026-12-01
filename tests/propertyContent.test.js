@@ -2,6 +2,42 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { validatePropertyContent } = require("../services/propertyContent");
 const { validateSite, defaults, clone } = require("../services/siteContent");
+const validateMoreDetails = require("../services/moreDetails");
+
+test("more-about details accept bounded editable text and specifications without privileged fields", () => {
+  const result = validateMoreDetails({
+    about: " Detailed project description. ",
+    overview: [{ label: "Towers", value: "14" }],
+    specifications: [
+      {
+        title: "Flooring",
+        details: "Vitrified tiles\nStone finish in shared areas.",
+      },
+    ],
+    verified: true,
+  });
+  assert.equal(result.about, "Detailed project description.");
+  assert.equal(result.overview[0].value, "14");
+  assert.equal(result.specifications[0].title, "Flooring");
+  assert.equal(result.verified, undefined);
+  assert.deepEqual(validateMoreDetails({}), {
+    about: "",
+    overview: [],
+    specifications: [],
+  });
+  for (const input of [
+    null,
+    [],
+    { about: 10 },
+    { about: "x".repeat(20001) },
+    { overview: "invalid" },
+    { overview: [{ label: "Floors", value: "" }] },
+    { overview: Array(31).fill({ label: "Floors", value: "2" }) },
+    { specifications: [{ title: "", details: "Test" }] },
+    { specifications: [{ title: "Roof", details: "x".repeat(4001) }] },
+  ])
+    assert.throws(() => validateMoreDetails(input));
+});
 
 test("property content validates editable lists, developer verification and visibility", () => {
   const input = {

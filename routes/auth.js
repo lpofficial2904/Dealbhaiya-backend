@@ -2,10 +2,11 @@ const bcrypt = require("bcryptjs");
 const { randomUUID } = require("node:crypto");
 const { clean, emailValid, publicUser } = require("../utils/values");
 const accountTypeLabels = require("../services/accountTypes");
+const { validateProfile } = require("../services/advertiserProfile");
 
 module.exports = function registerAuthRoutes(
   app,
-  { db, persist, rateLimit, signIn, signOut },
+  { db, persist, rateLimit, signIn, signOut, uploadsDir },
 ) {
   app.get("/api/auth/me", (req, res) =>
     res.json({ user: req.user ? publicUser(req.user) : null }),
@@ -37,6 +38,15 @@ module.exports = function registerAuthRoutes(
           return res.status(409).json({
             error: "An account with this email already exists. Please login.",
           });
+        let publicProfile;
+        try {
+          publicProfile = validateProfile(
+            { phone: req.body.publicPhone || "" },
+            uploadsDir,
+          );
+        } catch (error) {
+          return res.status(400).json({ error: error.message });
+        }
         const passwordHash = await bcrypt.hash(password, 12);
         if (db.users.some((u) => u.email === email))
           return res
@@ -47,6 +57,7 @@ module.exports = function registerAuthRoutes(
           name,
           email,
           passwordHash,
+          publicProfile,
           saved: [],
           accountType,
           role: "user",
@@ -54,6 +65,16 @@ module.exports = function registerAuthRoutes(
           createdAt: new Date().toISOString(),
         };
         db.users.push(user);
+        db.signupRecords ||= [];
+        db.signupRecords.push({
+          id: randomUUID(),
+          userId: user.id,
+          accountType,
+          name,
+          email,
+          createdAt: user.createdAt,
+          source: "signup",
+        });
         await persist();
         res.json({
           user: publicUser(user),
@@ -87,11 +108,9 @@ module.exports = function registerAuthRoutes(
           !(await bcrypt.compare(password, passwordHash)) ||
           user.passwordHash !== passwordHash
         )
-          return res
-            .status(401)
-            .json({
-              error: "Email or password is incorrect. New user? Sign up first.",
-            });
+          return res.status(401).json({
+            error: "Email or password is incorrect. New user? Sign up first.",
+          });
         if (user.status === "blocked")
           return res.status(403).json({
             error: "This account is disabled. Contact the site administrator.",
@@ -106,6 +125,16 @@ module.exports = function registerAuthRoutes(
           user.accountType = accountType;
         }
         user.lastLoginAt = new Date().toISOString();
+        db.loginRecords ||= [];
+        db.loginRecords.push({
+          id: randomUUID(),
+          userId: user.id,
+          accountType: user.accountType,
+          audience: "website",
+          createdAt: user.lastLoginAt,
+          success: true,
+          source: "login",
+        });
         await persist();
         signIn(res, user);
       } catch (err) {

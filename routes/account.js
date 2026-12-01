@@ -1,11 +1,30 @@
 const { randomUUID } = require("node:crypto");
 const { clean, emailValid } = require("../utils/values");
 const searchPreferences = require("../services/searchPreferences");
+const { validateProfile } = require("../services/advertiserProfile");
+const { publicUser } = require("../utils/values");
 
 module.exports = function registerAccountRoutes(
   app,
-  { db, persist, allProperties, requireAuth, rateLimit },
+  { db, persist, allProperties, requireAuth, rateLimit, uploadsDir },
 ) {
+  app.get("/api/account/profile", requireAuth, (req, res) =>
+    res.json({ user: publicUser(req.user) }),
+  );
+  app.put("/api/account/profile", requireAuth, async (req, res) => {
+    let profile;
+    const name = clean(req.body?.name ?? req.user.name, 80);
+    try {
+      if (name.length < 2) throw new Error("Enter your full name.");
+      profile = validateProfile(req.body?.publicProfile, uploadsDir);
+    } catch (error) {
+      return res.status(400).json({ error: error.message });
+    }
+    req.user.name = name;
+    req.user.publicProfile = profile;
+    await persist();
+    res.json({ user: publicUser(req.user) });
+  });
   app.post(
     "/api/account/activity",
     requireAuth,

@@ -4,6 +4,7 @@ const { validateSite } = require("../services/siteContent");
 const fs = require("node:fs");
 const path = require("node:path");
 const { validatePropertyContent } = require("../services/propertyContent");
+const adminUsers = require("../services/adminUsers");
 
 module.exports = function adminRoutes({
   db,
@@ -13,9 +14,13 @@ module.exports = function adminRoutes({
   requireAdmin,
   uploadsDir,
   storageMode,
+  allProperties,
+  adminUpdates,
+  readDatabaseStatus,
 }) {
   const router = express.Router();
   router.use(requireAdmin);
+  router.get("/events", (req, res) => adminUpdates.connect(req, res));
   function record(req, action, target) {
     db.audit = [
       {
@@ -30,9 +35,10 @@ module.exports = function adminRoutes({
     ].slice(0, 500);
     return persist();
   }
-  router.get("/overview", (_req, res) =>
+  router.get("/overview", async (_req, res) =>
     res.json({
       storage: storageMode,
+      database: readDatabaseStatus ? await readDatabaseStatus() : null,
       stats: {
         users: db.users.length,
         properties: db.properties.length,
@@ -162,11 +168,7 @@ module.exports = function adminRoutes({
   });
   router.get("/users", (_req, res) =>
     res.json({
-      users: db.users.map((u) => ({
-        ...publicUser(u),
-        createdAt: u.createdAt,
-        propertyCount: db.properties.filter((p) => p.ownerId === u.id).length,
-      })),
+      users: adminUsers({ db, allProperties, publicUser }),
     }),
   );
   router.patch("/users/:id", async (req, res) => {
@@ -234,7 +236,7 @@ module.exports = function adminRoutes({
     res.json({
       media: fs
         .readdirSync(uploadsDir)
-        .filter((name) => /^[a-f0-9-]{36}\.(png|jpg|webp)$/.test(name))
+        .filter((name) => /^[a-f0-9-]{36}\.(png|jpg|webp|mp4)$/.test(name))
         .map((name) => {
           const stat = fs.statSync(path.join(uploadsDir, name));
           return {
@@ -248,11 +250,15 @@ module.exports = function adminRoutes({
   );
   router.delete("/media/:name", async (req, res) => {
     const name = req.params.name;
-    if (!/^[a-f0-9-]{36}\.(png|jpg|webp)$/.test(name))
+    if (!/^[a-f0-9-]{36}\.(png|jpg|webp|mp4)$/.test(name))
       return res.status(400).json({ error: "Invalid media file." });
     const url = "/uploads/" + name;
     if (
-      JSON.stringify({ site: db.site, properties: db.properties }).includes(url)
+      JSON.stringify({
+        site: db.site,
+        properties: db.properties,
+        profiles: db.users.map((user) => user.publicProfile),
+      }).includes(url)
     )
       return res.status(409).json({
         error:

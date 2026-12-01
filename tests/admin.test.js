@@ -570,6 +570,68 @@ test("internal enquiry notes are admin-only and enquiry status can be managed", 
   );
 });
 
+test("admin user summaries and private live updates track enquiry ownership and spam status", async () => {
+  assert.equal((await request("/api/admin/events")).status, 401);
+  assert.equal(
+    (await request("/api/admin/events", { cookie: buyerCookie })).status,
+    401,
+  );
+  const controller = new AbortController();
+  const stream = await fetch(base + "/api/admin/events", {
+    headers: { Cookie: adminCookie },
+    signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+  });
+  assert.equal(stream.status, 200);
+  const reader = stream.body.getReader();
+  const nextEvent = async () => {
+    const chunk = await reader.read();
+    const frame = new TextDecoder().decode(chunk.value);
+    assert.match(frame, /event: update/);
+    assert.doesNotMatch(frame, /password|email|senderId|adminNote/);
+    return frame;
+  };
+  try {
+    const first = await nextEvent();
+    const before = (await request("/api/admin/users", { cookie: adminCookie }))
+      .data.users;
+    const owner = before.find((user) => user.id === userId);
+    const buyer = before.find((user) => user.email === "buyer@example.test");
+    assert.equal(owner.accountType, "owner");
+    assert.equal(owner.enquiriesReceived, 1);
+    assert.equal(owner.leadCount, 1);
+    assert.equal(owner.uniqueLeadCount, 1);
+    assert.equal(buyer.accountType, "buyer");
+    assert.equal(buyer.enquiriesSent, 1);
+    assert.equal(buyer.enquiriesReceived, 0);
+    assert.ok(buyer.lastLoginAt);
+    assert.equal(owner.passwordHash, undefined);
+    assert.equal(
+      (
+        await request("/api/admin/enquiries/" + enquiryId, {
+          method: "PATCH",
+          cookie: adminCookie,
+          body: { status: "spam" },
+        })
+      ).status,
+      200,
+    );
+    assert.notEqual(await nextEvent(), first);
+    const after = (
+      await request("/api/admin/users", { cookie: adminCookie })
+    ).data.users.find((user) => user.id === userId);
+    assert.equal(after.enquiriesReceived, 1);
+    assert.equal(after.leadCount, 0);
+    await request("/api/admin/enquiries/" + enquiryId, {
+      method: "PATCH",
+      cookie: adminCookie,
+      body: { status: "contacted" },
+    });
+  } finally {
+    controller.abort();
+    await reader.cancel().catch(() => {});
+  }
+});
+
 test("blocking a user hides their properties and revokes old sessions after reactivation", async () => {
   assert.equal(
     (
@@ -997,6 +1059,92 @@ test("homepage copy and recommendation settings are editable through the API wit
     ).status,
     400,
   );
+});
+
+test("saved CMS and inventory changes reach multiple live subscribers immediately", async () => {
+  const controllers = [new AbortController(), new AbortController()];
+  const readers = [];
+  async function event(reader) {
+    let text = "";
+    while (!text.includes("\n\n")) {
+      const chunk = await reader.read();
+      assert.equal(chunk.done, false);
+      text += new TextDecoder().decode(chunk.value);
+    }
+    assert.match(text, /^event: update\ndata: /);
+    const data = JSON.parse(text.split("data: ")[1].split("\n")[0]);
+    assert.deepEqual(Object.keys(data), ["version"]);
+    return data.version;
+  }
+  try {
+    for (const controller of controllers) {
+      const response = await fetch(base + "/api/site/events", {
+        signal: AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(10000),
+        ]),
+      });
+      assert.equal(response.status, 200);
+      assert.match(response.headers.get("content-type"), /text\/event-stream/);
+      assert.equal(response.headers.get("x-accel-buffering"), "no");
+      readers.push(response.body.getReader());
+    }
+    const original = await Promise.all(readers.map(event));
+    assert.equal(original[0], original[1]);
+    const current = (await request("/api/admin/site", { cookie: adminCookie }))
+      .data;
+    current.site.brand.tagline = "Live CMS update test";
+    const saved = await request("/api/admin/site", {
+      method: "PUT",
+      cookie: adminCookie,
+      body: current,
+    });
+    assert.equal(saved.status, 200);
+    const updated = await Promise.all(readers.map(event));
+    assert.equal(updated[0], updated[1]);
+    assert.notEqual(updated[0], original[0]);
+    assert.equal(
+      (await request("/api/site")).data.site.brand.tagline,
+      "Live CMS update test",
+    );
+    assert.equal(
+      JSON.parse(fs.readFileSync(path.join(temp, "store.json"))).site.brand
+        .tagline,
+      "Live CMS update test",
+    );
+    const created = await request("/api/admin/properties", {
+      method: "POST",
+      cookie: adminCookie,
+      body: listing,
+    });
+    assert.equal(created.status, 201);
+    const published = await Promise.all(readers.map(event));
+    assert.notEqual(published[0], updated[0]);
+    const hidden = await request(
+      "/api/admin/properties/" + created.data.property.id,
+      {
+        method: "PATCH",
+        cookie: adminCookie,
+        body: { publicationStatus: "draft" },
+      },
+    );
+    assert.equal(hidden.status, 200);
+    const unpublished = await Promise.all(readers.map(event));
+    assert.notEqual(unpublished[0], published[0]);
+    assert.equal(
+      (await request("/api/properties/" + created.data.property.id)).status,
+      404,
+    );
+    await readers[0].cancel();
+    const reconnect = await fetch(base + "/api/site/events", {
+      signal: controllers[0].signal,
+    });
+    readers[0] = reconnect.body.getReader();
+    assert.equal(await event(readers[0]), unpublished[0]);
+  } finally {
+    controllers.forEach((controller) => controller.abort());
+    await Promise.allSettled(readers.map((reader) => reader.cancel()));
+  }
 });
 
 test("an empty administrator inventory stays empty in the public API after restarting", async () => {

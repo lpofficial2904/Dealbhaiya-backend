@@ -408,6 +408,85 @@ test("photo uploads enforce authentication and file type, and persist a usable p
     cookie: ownerCookie,
   });
 });
+test("native bigha area and extended galleries do not imply square-foot measurements", () => {
+  const validate = require("../services/validateListing");
+  const context = {
+    db: { site: { catalogs: { propertyTypes: ["Apartment"] } } },
+    uploadsDir: temp,
+  };
+  const body = {
+    ...listing,
+    area: 9,
+    areaUnit: "bigha",
+    galleryImages: Array.from(
+      { length: 20 },
+      (_, index) => `https://example.test/resort-${index}.jpg`,
+    ),
+  };
+  const result = validate(body, context);
+  assert.equal(result.area, 9);
+  assert.equal(result.areaUnit, "bigha");
+  assert.equal(result.galleryImages.length, 20);
+  assert.throws(
+    () => validate({ ...body, areaUnit: "unknown" }, context),
+    /area unit/,
+  );
+  assert.throws(
+    () =>
+      validate(
+        { ...body, videoUrl: "https://example.test/untrusted.mp4" },
+        context,
+      ),
+    /uploaded MP4/,
+  );
+  const filter = require("../utils/search").filterProperties;
+  assert.equal(filter([result], { minArea: "1" }).length, 0);
+  assert.equal(filter([result], {}).length, 1);
+});
+
+test("property video uploads require login and reject invalid files", async () => {
+  const bytes = Buffer.alloc(24);
+  bytes.write("ftyp", 4);
+  assert.equal(
+    (
+      await fetch(base + "/api/videos", {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: bytes,
+      })
+    ).status,
+    401,
+  );
+  const response = await fetch(base + "/api/videos", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/octet-stream",
+      Cookie: ownerCookie,
+    },
+    body: bytes,
+  });
+  assert.equal(response.status, 201);
+  const { url } = await response.json();
+  assert.match(url, /^\/uploads\/[a-f0-9-]+\.mp4$/);
+  assert.deepEqual(
+    Buffer.from(await (await fetch(base + url)).arrayBuffer()),
+    bytes,
+  );
+  assert.equal(
+    (
+      await fetch(base + "/api/videos", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/octet-stream",
+          Cookie: ownerCookie,
+        },
+        body: "invalid video",
+      })
+    ).status,
+    400,
+  );
+});
+
 test("property gallery validates URLs, persists photos, and supports preserving or clearing them", async () => {
   const galleryImage = "https://example.test/property-side.jpg";
   const invalidGalleries = [
@@ -415,7 +494,7 @@ test("property gallery validates URLs, persists photos, and supports preserving 
     [42],
     ["http://example.test/photo.jpg"],
     ["/uploads/00000000-0000-0000-0000-000000000000.png"],
-    Array(9).fill(galleryImage),
+    Array(33).fill(galleryImage),
   ];
   for (const galleryImages of invalidGalleries) {
     const invalid = await request("/api/properties", {
@@ -515,6 +594,80 @@ test("create, validate and update an owner listing with ownership enforcement", 
   );
   assert.ok(persisted.users[0].passwordHash.startsWith("$2"));
 });
+test("owners can save, preserve and clear detailed about text and specification sections", async () => {
+  const moreDetails = {
+    about:
+      "A detailed account of the property and its layout.\n\nAdditional accommodation information.",
+    overview: [
+      { label: "Tents", value: "25" },
+      { label: "Land area", value: "9 bigha" },
+    ],
+    specifications: [
+      { title: "Interiors", details: "Seating and furnished accommodation." },
+    ],
+  };
+  const route = `/api/properties/${propertyId}`;
+  const saved = await request(route, {
+    method: "PUT",
+    cookie: ownerCookie,
+    body: { ...listing, moreDetails },
+  });
+  assert.equal(saved.res.status, 200);
+  assert.deepEqual(
+    (await request(route)).data.property.moreDetails,
+    moreDetails,
+  );
+  assert.equal(
+    (
+      await request(route, {
+        method: "PUT",
+        cookie: ownerCookie,
+        body: {
+          ...listing,
+          title: "Updated title preserving detailed content",
+        },
+      })
+    ).res.status,
+    200,
+  );
+  assert.deepEqual(
+    (await request(route)).data.property.moreDetails,
+    moreDetails,
+  );
+  assert.equal(
+    (
+      await request(route, {
+        method: "PUT",
+        cookie: ownerCookie,
+        body: {
+          ...listing,
+          moreDetails: { specifications: [{ title: "Empty", details: "" }] },
+        },
+      })
+    ).res.status,
+    400,
+  );
+  assert.deepEqual(
+    (await request(route)).data.property.moreDetails,
+    moreDetails,
+  );
+  assert.equal(
+    (
+      await request(route, {
+        method: "PUT",
+        cookie: ownerCookie,
+        body: { ...listing, moreDetails: {} },
+      })
+    ).res.status,
+    200,
+  );
+  assert.deepEqual((await request(route)).data.property.moreDetails, {
+    about: "",
+    overview: [],
+    specifications: [],
+  });
+});
+
 test("listing contacts are explicit, validated, and separate from the account email", async () => {
   const route = `/api/properties/${propertyId}`;
   const body = { ...listing, price: 6600000 };

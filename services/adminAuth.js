@@ -2,6 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const bcrypt = require("bcryptjs");
 const dotenv = require("dotenv");
+const { randomUUID } = require("node:crypto");
 const { clean, publicUser } = require("../utils/values");
 
 module.exports = function configureAdminAuth({
@@ -10,6 +11,7 @@ module.exports = function configureAdminAuth({
   rateLimit,
   signIn,
   signOut,
+  persist,
 }) {
   const file = process.env.ADMIN_ENV_FILE || path.resolve(__dirname, "../.env");
   const settings = fs.existsSync(file)
@@ -87,6 +89,18 @@ module.exports = function configureAdminAuth({
             .status(401)
             .json({ error: "Username or password is incorrect." });
         }
+        account.lastLoginAt = new Date().toISOString();
+        db.loginRecords ||= [];
+        db.loginRecords.push({
+          id: randomUUID(),
+          userId: account.id,
+          accountType: account.accountType || null,
+          audience: "admin",
+          createdAt: account.lastLoginAt,
+          success: true,
+          source: "login",
+        });
+        await persist();
         signIn(res, account, true);
       } catch (error) {
         next(error);

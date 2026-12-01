@@ -18,6 +18,7 @@ function currentTrendGroups(inventory) {
   for (const p of inventory) {
     if (
       !p.city ||
+      (p.areaUnit && p.areaUnit !== "sqft") ||
       !p.type ||
       !["buy", "rent"].includes(p.purpose) ||
       !Number.isFinite(p.price) ||

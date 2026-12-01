@@ -6,6 +6,10 @@ const storeId = "marketplace";
 // Preserve existing cross-record updates as a single atomic write.
 async function loadMongoStore(collection, readInitialData) {
   const saved = await collection.findOne({ _id: storeId });
+  if (saved?.migratedTo)
+    throw new Error(
+      "This database uses separate collections. Start the updated backend.",
+    );
   const db = saved ? saved.data : readInitialData();
   let revision = saved?.revision;
   let committed = saved ? JSON.stringify(saved.data) : undefined;
@@ -26,16 +30,18 @@ async function loadMongoStore(collection, readInitialData) {
     try {
       const data = JSON.parse(snapshot);
       const nextRevision = (revision ?? 0) + 1;
+      const updatedAt = new Date().toISOString();
       if (revision === undefined) {
         await collection.insertOne({
           _id: storeId,
           revision: nextRevision,
           data,
+          updatedAt,
         });
       } else {
         const result = await collection.replaceOne(
           { _id: storeId, revision },
-          { _id: storeId, revision: nextRevision, data },
+          { _id: storeId, revision: nextRevision, data, updatedAt },
         );
         if (result.matchedCount !== 1)
           throw new Error("Store revision changed.");
@@ -70,7 +76,40 @@ async function loadMongoStore(collection, readInitialData) {
     next();
   }
 
-  return { db, persist, waitForWrites };
+  async function readStatus() {
+    while (pending) await pending;
+    if (failed) throw unavailable();
+    try {
+      const document = await collection.findOne(
+        { _id: storeId },
+        {
+          projection: {
+            revision: 1,
+            updatedAt: 1,
+            "data.users.id": 1,
+            "data.properties.id": 1,
+            "data.enquiries.id": 1,
+          },
+        },
+      );
+      if (!document)
+        throw new Error("MongoDB marketplace document is missing.");
+      return {
+        collection: "marketplace_state",
+        documentId: storeId,
+        revision: document.revision,
+        lastSavedAt: document.updatedAt || null,
+        registeredUsers: (document.data.users || []).filter(
+          (user) => user.id !== "environment-admin",
+        ).length,
+        properties: document.data.properties?.length || 0,
+        enquiries: document.data.enquiries?.length || 0,
+      };
+    } catch (error) {
+      throw unavailable(error);
+    }
+  }
+  return { db, persist, waitForWrites, readStatus };
 }
 
 async function connectMongoStore(
@@ -84,9 +123,20 @@ async function connectMongoStore(
   });
   try {
     await client.connect();
-    const collection = client.db(mongoDb).collection("marketplace_state");
-    const store = await loadMongoStore(collection, readInitialData);
-    return { ...store, close: () => client.close() };
+    const store =
+      await require("../storage/collectionStore").loadCollectionStore(
+        client,
+        client.db(mongoDb),
+        readInitialData,
+      );
+    return {
+      ...store,
+      readStatus: async () => ({
+        database: mongoDb,
+        ...(await store.readStatus()),
+      }),
+      close: () => client.close(),
+    };
   } catch (error) {
     await client.close();
     throw error;

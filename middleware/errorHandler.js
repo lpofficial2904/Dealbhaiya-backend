@@ -1,5 +1,16 @@
 module.exports = function errorHandler(err, req, res, _next) {
   console.error(err.message);
+  if (err.cause)
+    console.error(
+      JSON.stringify({
+        cause: err.cause.name,
+        code: err.cause.code,
+        message: String(err.cause.message)
+          .replaceAll(process.env.MONGODB_URI || "[unset-uri]", "[redacted]")
+          .replace(/mongodb(?:\+srv)?:\/\/\S+/gi, "[redacted]")
+          .slice(0, 500),
+      }),
+    );
   const status = [400, 413, 503].includes(err.status) ? err.status : 500;
   res.status(status).json({
     error:

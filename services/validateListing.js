@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { clean, emailValid } = require("../utils/values");
+const validateMoreDetails = require("./moreDetails");
 
 function isListingImage(value, uploadsDir) {
   try {
@@ -131,6 +132,8 @@ function validateProjectDetails(details) {
 }
 
 module.exports = function validateListing(body, { db, uploadsDir }) {
+  if (body.areaUnit !== undefined && !["sqft", "bigha"].includes(body.areaUnit))
+    throw new Error("Choose square feet or bigha for the area unit.");
   const values = {
     title: clean(body.title, 100),
     type: clean(body.type),
@@ -173,8 +176,8 @@ module.exports = function validateListing(body, { db, uploadsDir }) {
     values.brochureUrl = body.brochureUrl;
   }
   if (body.galleryImages !== undefined) {
-    if (!Array.isArray(body.galleryImages) || body.galleryImages.length > 8) {
-      throw new Error("Add up to 8 additional property photos.");
+    if (!Array.isArray(body.galleryImages) || body.galleryImages.length > 32) {
+      throw new Error("Add up to 32 additional property photos.");
     }
     const gallery = body.galleryImages.map((entry) =>
       typeof entry === "string" ? entry.trim() : "",
@@ -369,5 +372,18 @@ module.exports = function validateListing(body, { db, uploadsDir }) {
       values[key] = number;
     }
   }
+  if (body.areaUnit !== undefined) values.areaUnit = body.areaUnit;
+  if (body.videoUrl !== undefined) {
+    if (
+      typeof body.videoUrl !== "string" ||
+      (body.videoUrl !== "" &&
+        (!/^\/uploads\/[a-f0-9-]{36}\.mp4$/.test(body.videoUrl) ||
+          !fs.existsSync(path.join(uploadsDir, path.basename(body.videoUrl)))))
+    )
+      throw new Error("Use an uploaded MP4 video or leave the video empty.");
+    values.videoUrl = body.videoUrl;
+  }
+  if (body.moreDetails !== undefined)
+    values.moreDetails = validateMoreDetails(body.moreDetails);
   return values;
 };

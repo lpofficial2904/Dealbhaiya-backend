@@ -3,6 +3,7 @@ const path = require("node:path");
 const samples = require("../seed/properties.json");
 const { defaults: siteDefaults, clone } = require("./siteContent");
 const { recordMarketSnapshot } = require("./marketData");
+const createLiveUpdates = require("./liveUpdates");
 
 function readLocalStore(dataDir) {
   const storePath = path.join(dataDir, "store.json");
@@ -28,9 +29,52 @@ function createStore({ dataDir, mongoUri }, mongo) {
   fs.mkdirSync(uploadsDir, { recursive: true });
   const db = mongo?.db ?? readLocalStore(dataDir);
   const persistData = mongo?.persist ?? (() => writeLocalStore(dataDir, db));
-  const persist = () => {
+  const liveUpdates = createLiveUpdates();
+  const adminUpdates = createLiveUpdates();
+  const persist = async () => {
     recordMarketSnapshot(db);
-    return persistData();
+    await persistData();
+    liveUpdates.publish({
+      site: db.site,
+      properties: allProperties(),
+      advertisers: db.users.map(
+        ({ id, name, accountType, status, publicProfile }) => ({
+          id,
+          name,
+          accountType,
+          status,
+          publicProfile,
+        }),
+      ),
+    });
+    adminUpdates.publish({
+      users: db.users.map(
+        ({
+          id,
+          name,
+          email,
+          accountType,
+          role,
+          status,
+          lastLoginAt,
+          saved,
+          publicProfile,
+        }) => ({
+          id,
+          name,
+          email,
+          accountType,
+          role,
+          status,
+          lastLoginAt,
+          saved,
+          publicProfile,
+        }),
+      ),
+      properties: db.properties,
+      enquiries: db.enquiries,
+      siteRevision: db.siteRevision,
+    });
   };
   if (!db.contentVersion) {
     const existing = new Set(db.properties.map((p) => p.id));
@@ -70,7 +114,7 @@ function createStore({ dataDir, mongoUri }, mongo) {
         !["sold", "rented", "paused"].includes(p.availability) &&
         !db.users.some((u) => u.id === p.ownerId && u.status === "blocked"),
     );
-  return { db, persist, allProperties, uploadsDir };
+  return { db, persist, allProperties, uploadsDir, liveUpdates, adminUpdates };
 }
 
 module.exports = createStore;

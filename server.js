@@ -8,6 +8,7 @@ const createApp = require("./app");
 const createRuntimeConfig = require("./config/runtime");
 const { prepareLocalPreview, localPreviewDir } = require("./config/storage");
 const startServer = require("./services/startServer");
+const reservePort = require("./services/reservePort");
 const {
   connectMongoStore,
   mongoStartupMessage,
@@ -19,7 +20,9 @@ const localPreview = process.argv.includes("--local-preview");
 if (require.main === module) {
   start().catch((error) => {
     let message = "Check the local data directory.";
-    if (process.argv.includes("--mongo") && !config.mongoUri) {
+    if (error.code === "EADDRINUSE") {
+      message = `Port ${config.port} is already in use. The existing API was left unchanged.`;
+    } else if (!localPreview && !config.mongoUri) {
       message = "Set MONGODB_URI in backend/.env for MongoDB mode.";
     } else if (!localPreview && config.mongoUri) {
       message = mongoStartupMessage(error);
@@ -32,7 +35,7 @@ if (require.main === module) {
 }
 
 async function start() {
-  if (process.argv.includes("--mongo") && !config.mongoUri) {
+  if (!localPreview && !config.mongoUri) {
     throw new Error("MONGODB_URI is required for MongoDB mode.");
   }
   if (localPreview && (await isLocalPreviewRunning(config.port))) {
@@ -49,17 +52,21 @@ async function start() {
         dataDir: prepareLocalPreview(config.dataDir),
       }
     : config;
-  const mongo = runtime.mongoUri ? await connectMongoStore(runtime) : undefined;
+  const reservedServer = await reservePort(runtime);
+  let mongo;
   try {
+    mongo = runtime.mongoUri ? await connectMongoStore(runtime) : undefined;
     const { app, ready } = createApp(runtime, mongo);
     await ready;
-    const server = startServer(app, runtime);
+    const server = startServer(app, runtime, reservedServer);
     if (mongo) {
       server.once("close", () => void mongo.close());
       server.once("error", () => void mongo.close());
     }
     return server;
   } catch (error) {
+    reservedServer.closeAllConnections();
+    await new Promise((resolve) => reservedServer.close(resolve));
     await mongo?.close();
     throw error;
   }

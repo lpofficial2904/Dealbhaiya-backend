@@ -8,7 +8,6 @@ module.exports = function registerUploadRoutes(
   { requireAuth, requireAdmin, rateLimit, uploadsDir },
 ) {
   const upload = [
-    rateLimit(30, 60 * 60 * 1000),
     express.raw({ type: "application/octet-stream", limit: "5mb" }),
     (req, res) => {
       const bytes = req.body;
@@ -47,6 +46,27 @@ module.exports = function registerUploadRoutes(
       res.status(201).json({ url: `/uploads/${filename}` });
     },
   ];
-  app.post("/api/uploads", requireAuth, ...upload);
-  app.post("/api/admin/uploads", requireAdmin, ...upload);
+  app.post("/api/uploads", requireAuth, rateLimit(30, 60 * 60 * 1000), ...upload);
+  // A complete listing can have 32 gallery, 6 plan and 8 amenity photos.
+  app.post("/api/admin/uploads", requireAdmin, rateLimit(120, 60 * 60 * 1000), ...upload);
+  const video = [
+    rateLimit(10, 60 * 60 * 1000),
+    express.raw({ type: "application/octet-stream", limit: "10mb" }),
+    (req, res) => {
+      const bytes = req.body;
+      if (
+        !Buffer.isBuffer(bytes) ||
+        bytes.length < 16 ||
+        bytes.toString("ascii", 4, 8) !== "ftyp"
+      )
+        return res
+          .status(400)
+          .json({ error: "Select an MP4 video up to 10 MB." });
+      const filename = `${randomUUID()}.mp4`;
+      fs.writeFileSync(path.join(uploadsDir, filename), bytes);
+      res.status(201).json({ url: `/uploads/${filename}` });
+    },
+  ];
+  app.post("/api/admin/videos", requireAdmin, ...video);
+  app.post("/api/videos", requireAuth, ...video);
 };

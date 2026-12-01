@@ -21,6 +21,75 @@ test("Atlas code 8000 authentication failures identify credentials without expos
 });
 const createStore = require("../services/store");
 
+test("a duplicate API refuses startup before connecting to or changing MongoDB", async () => {
+  const http = require("node:http");
+  const { spawn } = require("node:child_process");
+  const existing = http.createServer((_req, res) =>
+    res.end("existing service"),
+  );
+  await new Promise((resolve) => existing.listen(0, "0.0.0.0", resolve));
+  try {
+    const child = spawn(process.execPath, ["server.js"], {
+      cwd: path.resolve(__dirname, ".."),
+      env: {
+        ...process.env,
+        PORT: String(existing.address().port),
+        MONGODB_URI: "mongodb://127.0.0.1:1/unreachable",
+      },
+      windowsHide: true,
+    });
+    let stderr = "";
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    const code = await new Promise((resolve) => child.once("exit", resolve));
+    assert.equal(code, 1);
+    assert.match(stderr, /already in use/);
+    assert.match(stderr, /existing API was left unchanged/);
+    assert.equal(
+      await (await fetch(`http://127.0.0.1:${existing.address().port}`)).text(),
+      "existing service",
+    );
+  } finally {
+    await new Promise((resolve) => existing.close(resolve));
+  }
+});
+
+test("normal backend startup refuses to use JSON when MongoDB is missing", () => {
+  const { spawnSync } = require("node:child_process");
+  const result = spawnSync(process.execPath, ["server.js"], {
+    cwd: path.resolve(__dirname, ".."),
+    env: { ...process.env, MONGODB_URI: "" },
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Set MONGODB_URI/);
+});
+
+test("MongoDB status reports acknowledged saved counts rather than unsaved memory", async () => {
+  const collection = testCollection();
+  const store = await loadMongoStore(collection, () => ({
+    users: [{ id: "environment-admin" }, { id: "owner" }],
+    properties: [{ id: "saved-property" }],
+    enquiries: [],
+  }));
+  await store.persist();
+  store.db.properties.push({ id: "not-yet-saved" });
+  const status = await store.readStatus();
+  assert.equal(status.registeredUsers, 1);
+  assert.equal(status.properties, 1);
+  assert.equal(status.enquiries, 0);
+  assert.equal(status.revision, 1);
+  assert.ok(Date.parse(status.lastSavedAt));
+  assert.equal(status.users, undefined);
+  await store.persist();
+  assert.equal((await store.readStatus()).properties, 2);
+  collection.findOne = async () => {
+    throw new Error("Connection interrupted");
+  };
+  await assert.rejects(store.readStatus(), { status: 503 });
+});
+
 test("configured MongoDB never silently falls back to a local JSON store", () => {
   assert.throws(
     () =>
